@@ -93,6 +93,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent);
   .token.active, .token { transition: none; }
 }
 .blank-index { font: 750 .73rem/1 "SUIT Variable", sans-serif; color: var(--ui-accent); }
+.blank-repeat { min-width: 17px; min-height: 18px; padding: 1px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.blank-repeat:hover:enabled, .blank-repeat[aria-pressed="true"] { background: var(--ui-accent-wash); }
 .token-cluster:not(.in-loop) .token.endpoint { box-shadow: inset 0 -2px var(--ui-accent); }
 .token.active { color: #fff; background: var(--ui-accent); text-shadow: .28px 0 currentColor, -.28px 0 currentColor; transition-duration: 30ms; }
 .token.blank.active:focus { color: #49464e; background: var(--ui-accent-wash); text-shadow: none; }

@@ -73,6 +73,8 @@ function buildExam(content) {
       words.lang = "en";
 
       let blankWord = 0;
+      const blankGroups = [];
+      let blankGroup = null;
       let leading = [];
       let previousRecorded = false;
       function appendBetweenWords(text) {
@@ -95,9 +97,14 @@ function buildExam(content) {
         cluster.className = "token-cluster";
         if (groupStart) {
           const index = document.createElement("sup");
+          const button = document.createElement("button");
           index.className = "blank-index";
-          index.textContent = `${blank})`;
+          button.className = "blank-repeat";
+          button.textContent = `${blank})`;
+          index.append(button);
           cluster.append(index, " ");
+          blankGroup = { button, first: tokens.length, last: tokens.length - 1, label: `${label}번 빈칸 ${blank} 구절 반복` };
+          blankGroups.push(blankGroup);
           blankWord = 0;
         }
         const element = document.createElement(from === null ? "span" : blank ? "input" : "button");
@@ -113,6 +120,7 @@ function buildExam(content) {
         previousRecorded = from !== null;
         leading = [];
         if (blank) {
+          if (blankGroup && from !== null) blankGroup.last = tokens.length - 1;
           blankWord++;
           element.dataset.blankOrder = blanks.length;
           blanks.push(element);
@@ -133,6 +141,7 @@ function buildExam(content) {
           itemIndex++;
         }
       }
+      for (const group of blankGroups) configureRepeatButton(group.button, group.first, group.last, group.label);
       configureRepeatButton(marker, firstIndex, tokens.length - 1, `${label}번 ${speaker}: 대사 반복`);
       row.append(marker, words);
       dialogue.append(row);
@@ -259,6 +268,7 @@ questions.addEventListener("focusout", event => {
 questions.addEventListener("input", event => {
   const field = event.target;
   if (!field.matches("input.blank")) return;
+  lastTap = null;
   clearGrade(field);
   answerStatus.textContent = "";
   if (event.isComposing) return;
@@ -508,20 +518,23 @@ questions.addEventListener("click", event => {
   const button = event.target.closest(".token");
   if (!button) return;
   const token = tokens[Number(button.dataset.index)];
-  const now = performance.now();
-  const doubleTap = lastTap?.token === token && now - lastTap.at <= 360;
-  lastTap = doubleTap ? null : { token, at: now };
+  const pointerClick = event.detail > 0 || event.pointerType === "touch";
+  const doubleTap = pointerClick && lastTap?.token === token &&
+    (event.detail === 2 || event.timeStamp - lastTap.at <= 500);
+  lastTap = pointerClick && !doubleTap ? { token, at: event.timeStamp } : null;
   if (doubleTap) {
+    event.preventDefault();
     markRepeat(token, null);
     playFrom(token, token);
     return;
   }
-  // During a loop, a single click in a field is for editing the answer.
-  if (button.matches("input.blank") && (end || token === start)) return;
+  // First taps inside a loop leave time for a second tap or for typing.
+  if (end && token.index >= start.index && token.index <= end.index) return;
+  if (token === start || (end && button.matches("input.blank"))) return;
   if (start && !end) {
-    if (token.index < start.index) return;
     lastTap = null;
-    markRepeat(start, token);
+    const [first, last] = token.index < start.index ? [token, start] : [start, token];
+    markRepeat(first, last);
     playFrom(start);
     return;
   }
