@@ -234,7 +234,7 @@ function normalizeAnswer(value) {
 
 function clearGrade(field) {
   delete field.dataset.grade;
-  field.classList.remove("correct", "wrong-flash");
+  field.classList.remove("correct", "correct-flash", "wrong-flash");
   field.removeAttribute("aria-invalid");
 }
 
@@ -252,8 +252,12 @@ function grade(field) {
   const expected = tokens[Number(field.dataset.index)].answer;
   const correct = value === normalizeAnswer(expected);
   field.dataset.grade = correct ? "correct" : "wrong";
-  field.classList.add(correct ? "correct" : "wrong-flash");
-  if (!correct) field.setAttribute("aria-invalid", "true");
+  if (correct) {
+    field.classList.add("correct", "correct-flash");
+  } else {
+    field.classList.add("wrong-flash");
+    field.setAttribute("aria-invalid", "true");
+  }
   answerStatus.textContent = correct ? "정답" : "오답";
   return field.dataset.grade;
 }
@@ -299,6 +303,7 @@ questions.addEventListener("compositionend", event => {
 });
 questions.addEventListener("animationend", event => {
   if (event.animationName === "wrong-ink") event.target.classList.remove("wrong-flash");
+  if (event.animationName === "correct-glow") event.target.classList.remove("correct-flash");
 });
 questions.addEventListener("keydown", event => {
   const field = event.target;
