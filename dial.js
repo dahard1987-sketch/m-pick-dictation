@@ -24,8 +24,6 @@ function initExamDial(onChange, hasAnswers) {
     button.className = "dial-item";
     button.dataset.exam = exam.id;
     button.textContent = exam.title;
-    button.setAttribute("aria-haspopup", "dialog");
-    button.setAttribute("aria-controls", picker.id);
     track.append(button);
     return button;
   });
@@ -85,6 +83,13 @@ function initExamDial(onChange, hasAnswers) {
       const visible = Math.abs(distanceAround(index - selected)) <= 1;
       button.tabIndex = -1;
       button.ariaHidden = visible ? "false" : "true";
+      if (index === selected) {
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-controls", picker.id);
+      } else {
+        button.removeAttribute("aria-haspopup");
+        button.removeAttribute("aria-controls");
+      }
       for (const entry of [button, choices[index]]) {
         if (index === selected) entry.setAttribute("aria-current", "true");
         else entry.removeAttribute("aria-current");
@@ -143,7 +148,7 @@ function initExamDial(onChange, hasAnswers) {
   });
 
   dial.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.target === dial && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       openPicker();
       return;
@@ -157,7 +162,9 @@ function initExamDial(onChange, hasAnswers) {
       swiped = false;
       return;
     }
-    openPicker();
+    const index = buttons.indexOf(event.target.closest(".dial-item"));
+    if (index === selected) openPicker();
+    else if (index !== -1) requestSelection(index);
   });
 
   dial.addEventListener("pointerdown", event => {
