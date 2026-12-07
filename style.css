@@ -31,7 +31,12 @@ body { margin: 0; background: var(--ui-surface-head); color: var(--ui-ink); font
 .dial-item { position: absolute; top: 50%; left: 50%; width: calc(100% / 3); min-height: 48px; padding: 0 9px; border: 0; background: transparent; color: var(--ui-ink); font: 800 clamp(.77rem, 3.3vw, 2.05rem)/1.2 "SUITE", sans-serif; letter-spacing: -.035em; word-break: keep-all; text-wrap: balance; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .exam-picker { width: min(440px, calc(100% - 32px)); max-height: min(74svh, 640px); padding: 0; border: 1px solid var(--ui-line-strong); background: var(--ui-surface); color: var(--ui-ink); }
 .exam-picker[open] { display: flex; flex-direction: column; }
-.exam-picker::backdrop { background: rgb(36 33 38 / .25); }
+.exam-picker::backdrop, .confirm-leave::backdrop { background: rgb(36 33 38 / .25); }
+.confirm-leave { width: min(420px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--ui-line-strong); background: var(--ui-surface); color: var(--ui-ink); }
+.confirm-leave p { margin: 0 0 18px; word-break: keep-all; }
+.confirm-leave-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-leave-actions button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--ui-line-strong); background: var(--ui-surface); color: inherit; font: inherit; cursor: pointer; }
+.confirm-leave-actions button[value="leave"] { border-color: var(--ui-accent); background: var(--ui-accent); color: #fff; }
 .picker-actions { display: flex; justify-content: flex-end; padding: 2px 8px; border-bottom: 1px solid var(--ui-line); }
 .picker-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; color: var(--ui-sub); font: 1.4rem/1 sans-serif; cursor: pointer; }
 .picker-close:hover { background: var(--ui-surface-hover); color: var(--ui-ink); }
@@ -80,8 +85,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent);
 .token.blank { width: 3.25em; min-width: 2.85em; max-width: min(11em, 56vw); min-height: 32px; padding: 0 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--ui-line-strong), var(--ui-sub) 35%); font-family: "SUIT Variable", sans-serif; font-weight: 650; color: #49464e; line-height: 1.45; text-align: center; cursor: text; user-select: text; }
 @supports (field-sizing: content) { .token.blank { width: auto; field-sizing: content; } }
 .token.blank:focus { outline: none; color: #49464e; background: var(--ui-accent-current); border-color: var(--ui-accent); box-shadow: inset 0 -1px var(--ui-accent); }
-.token.blank.correct { --correct-line: #6b8572; border-color: var(--correct-line); }
-.token.blank.correct:focus { box-shadow: inset 0 -1px var(--correct-line); }
 .token.blank.correct-flash { animation: correct-glow 520ms ease-out, correct-rise 520ms ease-out; }
 @keyframes correct-glow {
   0%, 24% { background-color: #e3eee5; color: #39483e; }
@@ -114,6 +117,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent);
 .token-cluster:not(.in-loop) .token.endpoint { box-shadow: inset 0 -2px var(--ui-accent); }
 .token.active { color: #fff; background: var(--ui-accent); text-shadow: .28px 0 currentColor, -.28px 0 currentColor; transition-duration: 30ms; }
 .token.blank.active:focus { color: #49464e; background: var(--ui-accent-wash); text-shadow: none; }
+.token.blank.correct { border-color: #6b8572; background: #e3eee5; color: #39483e; cursor: pointer; }
+.token.blank.correct:focus { box-shadow: inset 0 -1px #6b8572; }
+.token.blank.correct.active { background: #bfd3c5; text-shadow: none; }
 @media (max-width: 650px) {
   .frame { width: calc(100% - 16px); padding: 10px 0 36px; }
   .exam-dial { height: 52px; }

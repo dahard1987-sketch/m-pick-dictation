@@ -9,11 +9,11 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/headset-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/headset-apple-touch.png">
   <link rel="stylesheet" href="assets/tokens.css">
-  <link rel="stylesheet" href="style.css?v=playback-controls">
+  <link rel="stylesheet" href="style.css?v=answer-lock">
   <script defer src="exams.js"></script>
-  <script defer src="dial.js"></script>
+  <script defer src="dial.js?v=answer-lock"></script>
   <script defer src="announcements.js"></script>
-  <script defer src="app.js?v=playback-controls"></script>
+  <script defer src="app.js?v=answer-lock"></script>
 </head>
 <body>
   <main class="frame">
@@ -43,6 +43,15 @@
       <button type="submit" class="picker-close" aria-label="닫기" title="닫기">×</button>
     </form>
     <div id="exam-picker-list" class="picker-list"></div>
+  </dialog>
+  <dialog id="confirm-leave" class="confirm-leave" aria-labelledby="confirm-leave-message">
+    <form method="dialog">
+      <p id="confirm-leave-message">다른 회차로 이동하면 현재 입력된 답안은 지워집니다.</p>
+      <div class="confirm-leave-actions">
+        <button type="submit" value="leave">넘어가기</button>
+        <button type="submit" value="cancel" autofocus>취소</button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>

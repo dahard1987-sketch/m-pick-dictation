@@ -1,11 +1,12 @@
 "use strict";
 
-function initExamDial(onChange) {
+function initExamDial(onChange, hasAnswers) {
   const dial = document.getElementById("exam-dial");
   const track = document.getElementById("dial-track");
   const heading = document.getElementById("exam-heading");
   const picker = document.getElementById("exam-picker");
   const pickerList = document.getElementById("exam-picker-list");
+  const confirmLeave = document.getElementById("confirm-leave");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let selected = EXAMS.findIndex(exam => exam.id === INITIAL_EXAM);
   let position = selected;
@@ -13,6 +14,7 @@ function initExamDial(onChange) {
   let drag = null;
   let swiped = false;
   let width = 0;
+  let pendingSelection = null;
   const wrap = index => ((index % EXAMS.length) + EXAMS.length) % EXAMS.length;
   const distanceAround = distance => wrap(distance + EXAMS.length / 2) - EXAMS.length / 2;
 
@@ -39,7 +41,7 @@ function initExamDial(onChange) {
     button.append(title, pages);
     button.addEventListener("click", () => {
       picker.close();
-      select(index);
+      requestSelection(index);
     });
     pickerList.append(button);
     return button;
@@ -121,6 +123,25 @@ function initExamDial(onChange) {
     animation = requestAnimationFrame(tick);
   }
 
+  function requestSelection(index) {
+    if (confirmLeave.open) return;
+    const next = wrap(index);
+    if (next === selected || !hasAnswers()) {
+      select(next);
+      return;
+    }
+    select(selected);
+    pendingSelection = next;
+    confirmLeave.returnValue = "";
+    confirmLeave.showModal();
+  }
+
+  confirmLeave.addEventListener("close", () => {
+    const next = pendingSelection;
+    pendingSelection = null;
+    if (confirmLeave.returnValue === "leave" && next !== null) select(next);
+  });
+
   dial.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -129,7 +150,7 @@ function initExamDial(onChange) {
     }
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    select(selected + (event.key === "ArrowRight" ? 1 : -1));
+    requestSelection(selected + (event.key === "ArrowRight" ? 1 : -1));
   });
   dial.addEventListener("click", event => {
     if (swiped && event.detail) {
@@ -164,7 +185,7 @@ function initExamDial(onChange) {
       const distance = event.clientX - drag.x;
       const threshold = Math.min(55, width * 0.12);
       const rounds = Math.abs(distance) < threshold ? 0 : Math.max(1, Math.round(Math.abs(distance) / (width / 3)));
-      select(selected - Math.sign(distance) * rounds);
+      requestSelection(selected - Math.sign(distance) * rounds);
     } else if (Math.abs(distanceAround(position - selected)) > .005) {
       select(selected);
     }

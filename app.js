@@ -8,7 +8,6 @@ const pause = document.getElementById("pause");
 const controls = document.querySelector(".controls");
 const sheet = document.getElementById("exam-sheet");
 const pending = document.getElementById("exam-pending");
-const examViews = new Map();
 const pendingSpace = new WeakSet();
 const pointerFields = new Map();
 const repeatTouches = new Set();
@@ -166,16 +165,12 @@ function buildExam(content, announcements) {
 function showExam(exam) {
   const request = ++examRequest;
   stopPlayback();
-  if (currentView) currentView.decoded = null;
   const content = EXAM_CONTENT[exam.id];
   answerStatus.textContent = "";
   audioError.hidden = true;
   function display(record) {
     if (request !== examRequest) return;
-    if (!examViews.has(exam.id)) {
-      examViews.set(exam.id, buildExam(record, EXAM_ANNOUNCEMENTS[exam.id]));
-    }
-    currentView = examViews.get(exam.id);
+    currentView = buildExam(record, EXAM_ANNOUNCEMENTS[exam.id]);
     tokens = currentView.tokens;
     blanks = currentView.blanks;
     questions.replaceChildren(currentView.body);
@@ -252,13 +247,16 @@ function retryWrongAnswer(field) {
 }
 
 function grade(field) {
+  if (field.dataset.grade) return field.dataset.grade;
   convertField(field);
   const value = normalizeAnswer(field.value);
-  if (!value || field.dataset.grade) return field.dataset.grade;
+  if (!value) return;
   const expected = tokens[Number(field.dataset.index)].answer;
   const correct = value === normalizeAnswer(expected);
   field.dataset.grade = correct ? "correct" : "wrong";
   if (correct) {
+    field.readOnly = true;
+    field.tabIndex = -1;
     field.classList.add("correct", "correct-flash");
   } else {
     field.classList.add("wrong-flash");
@@ -268,8 +266,14 @@ function grade(field) {
   return field.dataset.grade;
 }
 
-function advanceBlank(field, direction = 1) {
-  const next = blanks[Number(field.dataset.blankOrder) + direction];
+function nextEditableBlank(field, direction) {
+  let index = Number(field.dataset.blankOrder) + direction;
+  while (blanks[index]?.readOnly) index += direction;
+  return blanks[index];
+}
+
+function advanceBlank(field) {
+  const next = nextEditableBlank(field, 1);
   if (next) next.focus();
   else field.blur();
 }
@@ -284,7 +288,7 @@ questions.addEventListener("focusout", event => {
 });
 questions.addEventListener("input", event => {
   const field = event.target;
-  if (!field.matches("input.blank")) return;
+  if (!field.matches("input.blank") || field.readOnly) return;
   lastTap = null;
   clearGrade(field);
   answerStatus.textContent = "";
@@ -300,8 +304,10 @@ questions.addEventListener("compositionend", event => {
   const field = event.target;
   if (!field.matches("input.blank")) return;
   queueMicrotask(() => {
+    const advance = pendingSpace.delete(field);
+    if (field.readOnly) return;
     convertField(field);
-    if (!pendingSpace.delete(field) || document.activeElement !== field) return;
+    if (!advance || document.activeElement !== field) return;
     field.value = field.value.trimEnd();
     grade(field);
     advanceBlank(field);
@@ -327,7 +333,7 @@ questions.addEventListener("keydown", event => {
   if (event.key !== "Enter" && event.key !== "Tab") return;
   const result = grade(field);
   const increment = event.key === "Tab" && event.shiftKey ? -1 : 1;
-  const next = blanks[Number(field.dataset.blankOrder) + increment];
+  const next = nextEditableBlank(field, increment);
   if (event.key === "Enter") {
     event.preventDefault();
     if (result === "correct") advanceBlank(field);
@@ -801,7 +807,7 @@ media.addEventListener("ended", () => {
   if (media.ended) stopPlayback();
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") stopPlayback();
+  if (event.key === "Escape" && !event.target.closest("dialog")) stopPlayback();
 });
 
 function loadCurrentAudio() {
@@ -819,4 +825,4 @@ function preload() {
   if (currentView) loadCurrentAudio().catch(() => {});
 }
 
-initExamDial(showExam);
+initExamDial(showExam, () => blanks.some(field => field.value.trim() !== ""));
