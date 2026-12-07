@@ -22,13 +22,24 @@ let start = null;
 let end = null;
 let lastTap = null;
 let currentQuestion = null;
-let repeatSpeaker = null;
+let repeatControl = null;
 let playing = null;
 let requestId = 0;
 let frame = 0;
 let speedDrag = null;
 
 const number = value => String(value).padStart(2, "0");
+
+function configureRepeatButton(button, first, last, label) {
+  button.type = "button";
+  button.disabled = last < first;
+  if (button.disabled) return;
+  button.dataset.repeatStart = first;
+  button.dataset.repeatEnd = last;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", "false");
+  button.title = label;
+}
 
 function buildExam(content) {
   const body = document.createElement("div");
@@ -39,18 +50,21 @@ function buildExam(content) {
     const label = number(questionIndex + 1);
     const section = document.createElement("article");
     const heading = document.createElement("h2");
+    const questionButton = document.createElement("button");
     const dialogue = document.createElement("div");
+    const questionStart = tokens.length;
 
     section.id = `q-${label}`;
     section.className = "question";
     section.setAttribute("aria-labelledby", `label-${label}`);
     heading.id = `label-${label}`;
-    heading.textContent = label;
+    questionButton.className = "question-number";
+    questionButton.textContent = label;
+    heading.append(questionButton);
     for (const [speaker, items] of lines) {
       const row = document.createElement("div");
       const marker = document.createElement("button");
       const firstIndex = tokens.length;
-      marker.type = "button";
       const words = document.createElement("div");
       row.className = "turn";
       marker.className = "speaker";
@@ -59,10 +73,19 @@ function buildExam(content) {
       words.lang = "en";
 
       let blankWord = 0;
+      let leading = [];
+      let previousRecorded = false;
+      function appendBetweenWords(text) {
+        if (!text) return;
+        const gap = document.createElement("span");
+        gap.textContent = text;
+        words.append(gap);
+        leading.push(gap);
+      }
       for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
         const item = items[itemIndex];
         if (typeof item === "string") {
-          words.append(item);
+          appendBetweenWords(item);
           continue;
         }
         const [word, from, to, blank, groupStart, answer] = item;
@@ -85,8 +108,10 @@ function buildExam(content) {
           element.className = blank ? "token blank" : "token";
           element.type = blank ? "text" : "button";
           element.dataset.index = tokens.length;
-          tokens.push({ element, section, from, to, answer, index: tokens.length });
+          tokens.push({ element, cluster, leading: previousRecorded ? leading : [], section, from, to, answer, index: tokens.length });
         }
+        previousRecorded = from !== null;
+        leading = [];
         if (blank) {
           blankWord++;
           element.dataset.blankOrder = blanks.length;
@@ -104,22 +129,15 @@ function buildExam(content) {
         cluster.append(element, punctuation);
         words.append(cluster);
         if (punctuation) {
-          words.append(following.slice(punctuation.length));
+          appendBetweenWords(following.slice(punctuation.length));
           itemIndex++;
         }
       }
-      if (tokens.length > firstIndex) {
-        marker.dataset.turnStart = firstIndex;
-        marker.dataset.turnEnd = tokens.length - 1;
-        marker.setAttribute("aria-label", `${label}번 ${speaker}: 대사 반복`);
-        marker.setAttribute("aria-pressed", "false");
-        marker.title = "대사 반복";
-      } else {
-        marker.disabled = true;
-      }
+      configureRepeatButton(marker, firstIndex, tokens.length - 1, `${label}번 ${speaker}: 대사 반복`);
       row.append(marker, words);
       dialogue.append(row);
     }
+    configureRepeatButton(questionButton, questionStart, tokens.length - 1, `${label}번 문항 전체 반복`);
     section.append(heading, dialogue);
     body.append(section);
   }
@@ -324,19 +342,28 @@ function tokenAt(seconds) {
   return token && seconds < token.to ? token : null;
 }
 
-function markRepeat(first, last, speaker = null) {
-  for (let i = start?.index ?? 0; start && i <= (end || start).index; i++) {
-    tokens[i].element.classList.remove("endpoint", "in-loop");
+function paintRepeatRange(first, last, enabled) {
+  if (!first || !last) return;
+  for (let i = first.index; i <= last.index; i++) {
+    tokens[i].cluster.classList.toggle("in-loop", enabled);
+    if (i > first.index) {
+      for (const gap of tokens[i].leading) gap.classList.toggle("in-loop", enabled);
+    }
   }
+}
+
+function markRepeat(first, last, control = null) {
+  paintRepeatRange(start, end, false);
+  start?.element.classList.remove("endpoint");
+  end?.element.classList.remove("endpoint");
   start = first;
   end = last;
-  repeatSpeaker?.setAttribute("aria-pressed", "false");
-  repeatSpeaker = speaker;
-  repeatSpeaker?.setAttribute("aria-pressed", "true");
+  repeatControl?.setAttribute("aria-pressed", "false");
+  repeatControl = control;
+  repeatControl?.setAttribute("aria-pressed", "true");
   start?.element.classList.add("endpoint");
-  if (!end) return;
-  end.element.classList.add("endpoint");
-  for (let i = start.index; i <= end.index; i++) tokens[i].element.classList.add("in-loop");
+  end?.element.classList.add("endpoint");
+  paintRepeatRange(start, end, true);
 }
 
 async function loadAudio(mp3) {
@@ -471,10 +498,10 @@ async function playFrom(selected, last = end) {
 }
 
 questions.addEventListener("click", event => {
-  const speaker = event.target.closest("[data-turn-start]");
-  if (speaker) {
+  const repeatButton = event.target.closest("[data-repeat-start]");
+  if (repeatButton) {
     lastTap = null;
-    markRepeat(tokens[Number(speaker.dataset.turnStart)], tokens[Number(speaker.dataset.turnEnd)], speaker);
+    markRepeat(tokens[Number(repeatButton.dataset.repeatStart)], tokens[Number(repeatButton.dataset.repeatEnd)], repeatButton);
     playFrom(start);
     return;
   }

@@ -55,7 +55,9 @@ body { margin: 0; background: var(--ui-surface-head); color: var(--ui-ink); font
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .question { display: grid; grid-template-columns: 39px minmax(0, 1fr); gap: 15px; padding: 22px 21px; scroll-margin-top: 12px; }
 .question + .question { border-top: 1px solid var(--ui-line); }
-.question h2 { align-self: start; justify-self: start; min-width: 34px; margin: 0 0 0 -5px; padding: 0 5px; color: var(--ui-accent); font-size: 1.23rem; font-weight: 840; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; transition: color 140ms ease-out, background-color 140ms ease-out; }
+.question h2 { align-self: start; justify-self: start; margin: 0 0 0 -5px; color: var(--ui-accent); font-size: 1.23rem; font-weight: 840; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; transition: color 140ms ease-out, background-color 140ms ease-out; }
+.question-number { display: block; min-width: 34px; padding: 0 5px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.question:not(.playing) .question-number:hover:enabled { background: var(--ui-accent-wash); }
 .question.playing h2 { color: #fff; background: var(--ui-accent); }
 .turn { display: grid; grid-template-columns: 23px minmax(0, 1fr); gap: 4px; align-items: start; }
 .turn + .turn { margin-top: 3px; }
@@ -66,7 +68,8 @@ body { margin: 0; background: var(--ui-surface-head); color: var(--ui-ink); font
 .token-cluster { white-space: nowrap; }
 .unrecorded { color: var(--ui-sub); }
 .token { display: inline-block; vertical-align: baseline; border: 0; border-radius: 0; padding: 0 1px; color: inherit; font: inherit; background: transparent; cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color 165ms ease-out, color 120ms ease-out; }
-.token:hover, .token.in-loop { background: var(--ui-accent-wash); }
+.token:hover, .words .in-loop { background: var(--ui-accent-wash); }
+.token-cluster.in-loop .token:not(.active, :focus):hover { background: transparent; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .token.blank { width: 3.25em; min-width: 2.85em; max-width: min(11em, 56vw); min-height: 32px; padding: 0 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--ui-line-strong), var(--ui-sub) 35%); font-family: "SUIT Variable", sans-serif; font-weight: 650; color: #49464e; line-height: 1.45; text-align: center; cursor: text; user-select: text; }
 @supports (field-sizing: content) { .token.blank { width: auto; field-sizing: content; } }
@@ -98,7 +101,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent);
   .exam-dial { height: 52px; }
   .controls { padding-inline: 10px; }
   .question { padding: 16px 9px; grid-template-columns: 25px minmax(0, 1fr); gap: 5px; }
-  .question h2 { min-width: 24px; margin-left: -2px; padding: 0 2px; font-size: 1rem; }
+  .question h2 { margin-left: -2px; font-size: 1rem; }
+  .question-number { min-width: 24px; padding: 0 2px; }
   .words { font-size: 1.13rem; }
 }
 @media (max-width: 380px) {
