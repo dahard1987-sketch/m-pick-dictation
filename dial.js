@@ -90,7 +90,7 @@ function initExamDial(onChange) {
     }
     const exam = EXAMS[selected];
     heading.textContent = exam.title;
-    document.title = `${exam.title} | M-Pick`;
+    document.title = `M-Pick 리스닝왕 | ${exam.title}`;
     onChange(exam);
   }
 
