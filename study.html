@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#654280">
+  <title>실전모의고사 17회 | M-Pick</title>
+  <link rel="icon" href="assets/favicon-32.png">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="assets/audio-data.js"></script>
+  <script defer src="script-data.js"></script>
+  <script defer src="exams.js"></script>
+  <script defer src="dial.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="frame">
+    <header class="exam-header">
+      <h1 class="sr-only" id="exam-heading">실전모의고사 17회</h1>
+      <nav id="exam-dial" class="exam-dial" aria-label="회차 선택" tabindex="0">
+        <div id="dial-track"></div>
+      </nav>
+    </header>
+    <p id="exam-pending" class="exam-pending" role="status" hidden>아직 자료가 없습니다.</p>
+    <section id="exam-sheet" class="sheet" aria-label="받아쓰기 스크립트">
+      <div class="controls">
+        <button id="stop" type="button" aria-label="정지" title="정지" disabled></button>
+        <div class="speed-control">
+          <input id="speed" type="range" min="0.25" max="2" step="0.01" value="1" aria-label="재생 속도" aria-valuetext="1.00배">
+          <output id="speed-value" for="speed">1.00×</output>
+        </div>
+      </div>
+      <p id="audio-error" role="alert" hidden></p>
+      <p class="sr-only" id="answer-status" role="status"></p>
+      <div id="questions"></div>
+    </section>
+  </main>
+  <dialog id="exam-picker" class="exam-picker" aria-label="회차 선택">
+    <form method="dialog" class="picker-actions">
+      <button type="submit" class="picker-close" aria-label="닫기" title="닫기">×</button>
+    </form>
+    <div id="exam-picker-list" class="picker-list"></div>
+  </dialog>
+</body>
+</html>

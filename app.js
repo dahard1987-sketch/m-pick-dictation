@@ -1,0 +1,591 @@
+"use strict";
+
+const questions = document.getElementById("questions");
+const speed = document.getElementById("speed");
+const speedValue = document.getElementById("speed-value");
+const stop = document.getElementById("stop");
+const sheet = document.getElementById("exam-sheet");
+const pending = document.getElementById("exam-pending");
+const examViews = new Map();
+const pendingSpace = new WeakSet();
+let tokens = [];
+let blanks = [];
+let currentView = null;
+let examRequest = 0;
+const audioError = document.getElementById("audio-error");
+const answerStatus = document.getElementById("answer-status");
+const media = new Audio();
+media.preservesPitch = true;
+
+let active = null;
+let start = null;
+let end = null;
+let lastTap = null;
+let currentQuestion = null;
+let repeatSpeaker = null;
+let playing = null;
+let requestId = 0;
+let frame = 0;
+let speedDrag = null;
+
+const number = value => String(value).padStart(2, "0");
+
+function buildExam(content) {
+  const body = document.createElement("div");
+  const tokens = [];
+  const blanks = [];
+
+  for (const [questionIndex, lines] of content.lines.entries()) {
+    const label = number(questionIndex + 1);
+    const section = document.createElement("article");
+    const heading = document.createElement("h2");
+    const dialogue = document.createElement("div");
+
+    section.id = `q-${label}`;
+    section.className = "question";
+    section.setAttribute("aria-labelledby", `label-${label}`);
+    heading.id = `label-${label}`;
+    heading.textContent = label;
+    for (const [speaker, items] of lines) {
+      const row = document.createElement("div");
+      const marker = document.createElement("button");
+      const firstIndex = tokens.length;
+      marker.type = "button";
+      const words = document.createElement("div");
+      row.className = "turn";
+      marker.className = "speaker";
+      marker.textContent = `${speaker}:`;
+      words.className = "words";
+      words.lang = "en";
+
+      let blankWord = 0;
+      for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+        const item = items[itemIndex];
+        if (typeof item === "string") {
+          words.append(item);
+          continue;
+        }
+        const [word, from, to, blank, groupStart, answer] = item;
+        const following = items[itemIndex + 1];
+        const punctuation = typeof following === "string" ? following.match(/^[.,!?]+/)?.[0] || "" : "";
+        const cluster = document.createElement("span");
+        cluster.className = "token-cluster";
+        if (groupStart) {
+          const index = document.createElement("sup");
+          index.className = "blank-index";
+          index.textContent = `${blank})`;
+          cluster.append(index, " ");
+          blankWord = 0;
+        }
+        const element = document.createElement(from === null ? "span" : blank ? "input" : "button");
+        if (from === null) {
+          element.className = "unrecorded";
+          element.textContent = word;
+        } else {
+          element.className = blank ? "token blank" : "token";
+          element.type = blank ? "text" : "button";
+          element.dataset.index = tokens.length;
+          tokens.push({ element, section, from, to, answer, index: tokens.length });
+        }
+        if (blank) {
+          blankWord++;
+          element.dataset.blankOrder = blanks.length;
+          blanks.push(element);
+          element.autocomplete = "off";
+          element.autocapitalize = "off";
+          element.spellcheck = false;
+          element.maxLength = 32;
+          element.setAttribute("aria-label", `빈칸 ${blank}의 ${blankWord}번째 단어`);
+          element.setAttribute("enterkeyhint", "next");
+        } else {
+          element.textContent = word;
+          if (word.startsWith("www.")) element.classList.add("site-address");
+        }
+        cluster.append(element, punctuation);
+        words.append(cluster);
+        if (punctuation) {
+          words.append(following.slice(punctuation.length));
+          itemIndex++;
+        }
+      }
+      if (tokens.length > firstIndex) {
+        marker.dataset.turnStart = firstIndex;
+        marker.dataset.turnEnd = tokens.length - 1;
+        marker.setAttribute("aria-label", `${label}번 ${speaker}: 대사 반복`);
+        marker.setAttribute("aria-pressed", "false");
+        marker.title = "대사 반복";
+      } else {
+        marker.disabled = true;
+      }
+      row.append(marker, words);
+      dialogue.append(row);
+    }
+    section.append(heading, dialogue);
+    body.append(section);
+  }
+
+  return { body, tokens, blanks, mp3: content.mp3, decoded: null };
+}
+
+function showExam(exam) {
+  const request = ++examRequest;
+  stopPlayback();
+  if (currentView) currentView.decoded = null;
+  const content = EXAM_CONTENT[exam.id];
+  answerStatus.textContent = "";
+  audioError.hidden = true;
+  function display(record) {
+    if (request !== examRequest) return;
+    if (!examViews.has(exam.id)) examViews.set(exam.id, buildExam(record));
+    currentView = examViews.get(exam.id);
+    tokens = currentView.tokens;
+    blanks = currentView.blanks;
+    questions.replaceChildren(currentView.body);
+    sheet.hidden = false;
+    pending.hidden = true;
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+    if (typeof requestIdleCallback === "function") requestIdleCallback(preload, { timeout: 350 });
+    else setTimeout(preload, 0);
+  }
+  if (content) {
+    display(content);
+    return;
+  }
+  questions.replaceChildren();
+  currentView = null;
+  tokens = [];
+  blanks = [];
+  sheet.hidden = true;
+  pending.textContent = "자료를 불러오는 중…";
+  pending.hidden = false;
+  loadExamContent(exam.id).then(display).catch(() => {
+    if (request === examRequest) pending.textContent = "자료를 열 수 없습니다.";
+  });
+}
+
+const consonantKeys = "r R s e E f a q Q t T d w W c z x v g".split(" ");
+const vowelKeys = "k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" ");
+const finalKeys = " r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split(" ");
+const jamoKeys = new Map([
+  ...[..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"].map((jamo, index) => [jamo, consonantKeys[index]]),
+  ...[..."ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"].map((jamo, index) => [jamo, vowelKeys[index]]),
+  ...[..."ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄ"].map((jamo, index) => [jamo, ["rt", "sw", "sg", "fr", "fa", "fq", "ft", "fx", "fv", "fg", "qt"][index]]),
+]);
+
+function englishKeystrokes(value) {
+  return value.replace(/[가-힣ㄱ-ㅣᄀ-하-ᅵᆨ-ᇂ]/g, character => {
+    if (jamoKeys.has(character)) return jamoKeys.get(character);
+    const point = character.codePointAt(0);
+    if (point >= 0xac00) {
+      const syllable = point - 0xac00;
+      return consonantKeys[Math.floor(syllable / 588)] +
+        vowelKeys[Math.floor(syllable / 28) % 21] + finalKeys[syllable % 28];
+    }
+    if (point >= 0x11a8) return finalKeys[point - 0x11a7];
+    if (point >= 0x1161) return vowelKeys[point - 0x1161];
+    return consonantKeys[point - 0x1100];
+  });
+}
+
+function convertField(field) {
+  const converted = englishKeystrokes(field.value);
+  if (converted === field.value) return;
+  const first = englishKeystrokes(field.value.slice(0, field.selectionStart ?? field.value.length)).length;
+  const last = englishKeystrokes(field.value.slice(0, field.selectionEnd ?? field.value.length)).length;
+  field.value = converted;
+  field.setSelectionRange(first, last);
+}
+
+function normalizeAnswer(value) {
+  return value.normalize("NFKC").trim().replace(/[’‘]/g, "'").toLowerCase();
+}
+
+function clearGrade(field) {
+  delete field.dataset.grade;
+  field.classList.remove("correct", "wrong-flash");
+  field.removeAttribute("aria-invalid");
+}
+
+function retryWrongAnswer(field) {
+  if (field.dataset.grade !== "wrong") return;
+  field.value = "";
+  clearGrade(field);
+  answerStatus.textContent = "";
+}
+
+function grade(field) {
+  convertField(field);
+  const value = normalizeAnswer(field.value);
+  if (!value || field.dataset.grade) return field.dataset.grade;
+  const expected = tokens[Number(field.dataset.index)].answer;
+  const correct = value === normalizeAnswer(expected);
+  field.dataset.grade = correct ? "correct" : "wrong";
+  field.classList.add(correct ? "correct" : "wrong-flash");
+  if (!correct) field.setAttribute("aria-invalid", "true");
+  answerStatus.textContent = correct ? "정답" : "오답";
+  return field.dataset.grade;
+}
+
+function advanceBlank(field, direction = 1) {
+  const next = blanks[Number(field.dataset.blankOrder) + direction];
+  if (next) next.focus();
+  else field.blur();
+}
+
+questions.addEventListener("focusin", event => {
+  if (event.target.matches("input.blank")) retryWrongAnswer(event.target);
+});
+questions.addEventListener("focusout", event => {
+  if (event.target.matches("input.blank")) grade(event.target);
+});
+questions.addEventListener("input", event => {
+  const field = event.target;
+  if (!field.matches("input.blank")) return;
+  clearGrade(field);
+  answerStatus.textContent = "";
+  if (event.isComposing) return;
+  convertField(field);
+  if (event.data === " " && field.value.endsWith(" ")) {
+    field.value = field.value.trimEnd();
+    grade(field);
+    advanceBlank(field);
+  }
+});
+questions.addEventListener("compositionend", event => {
+  const field = event.target;
+  if (!field.matches("input.blank")) return;
+  queueMicrotask(() => {
+    convertField(field);
+    if (!pendingSpace.delete(field) || document.activeElement !== field) return;
+    field.value = field.value.trimEnd();
+    grade(field);
+    advanceBlank(field);
+  });
+});
+questions.addEventListener("animationend", event => {
+  if (event.animationName === "wrong-ink") event.target.classList.remove("wrong-flash");
+});
+questions.addEventListener("keydown", event => {
+  const field = event.target;
+  if (!field.matches("input.blank") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.isComposing) {
+    if (event.code === "Space") pendingSpace.add(field);
+    return;
+  }
+  if (event.key === " ") {
+    event.preventDefault();
+    grade(field);
+    advanceBlank(field);
+    return;
+  }
+  if (event.key !== "Enter" && event.key !== "Tab") return;
+  const result = grade(field);
+  const increment = event.key === "Tab" && event.shiftKey ? -1 : 1;
+  const next = blanks[Number(field.dataset.blankOrder) + increment];
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (result === "correct") advanceBlank(field);
+  } else if (next) {
+    event.preventDefault();
+    next.focus();
+  }
+});
+document.addEventListener("pointerdown", event => {
+  const field = event.target.closest("input.blank");
+  if (field) retryWrongAnswer(field);
+  else if (document.activeElement?.matches("input.blank")) document.activeElement.blur();
+});
+
+function highlight(token, follow = false) {
+  if (token === active) return;
+  active?.element.classList.remove("active");
+  active = token;
+  active?.element.classList.add("active");
+  if (!token || token.section === currentQuestion) return;
+  currentQuestion?.classList.remove("playing");
+  currentQuestion = token.section;
+  currentQuestion.classList.add("playing");
+  const heading = currentQuestion.querySelector("h2").getBoundingClientRect();
+  if (follow && (heading.top < 0 || heading.bottom > window.innerHeight)) {
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    currentQuestion.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+  }
+}
+
+function tokenAt(seconds) {
+  let low = 0;
+  let high = tokens.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (tokens[middle].from <= seconds) low = middle + 1;
+    else high = middle;
+  }
+  const token = tokens[low - 1];
+  return token && seconds < token.to ? token : null;
+}
+
+function markRepeat(first, last, speaker = null) {
+  for (let i = start?.index ?? 0; start && i <= (end || start).index; i++) {
+    tokens[i].element.classList.remove("endpoint", "in-loop");
+  }
+  start = first;
+  end = last;
+  repeatSpeaker?.setAttribute("aria-pressed", "false");
+  repeatSpeaker = speaker;
+  repeatSpeaker?.setAttribute("aria-pressed", "true");
+  start?.element.classList.add("endpoint");
+  if (!end) return;
+  end.element.classList.add("endpoint");
+  for (let i = start.index; i <= end.index; i++) tokens[i].element.classList.add("in-loop");
+}
+
+async function loadAudio(mp3) {
+  const bytes = typeof Uint8Array.fromBase64 === "function"
+    ? Uint8Array.fromBase64(mp3)
+    : Uint8Array.from(atob(mp3), character => character.charCodeAt(0));
+  const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes.buffer);
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
+  const samples = new Int16Array(buffer.length * channels.length);
+  for (let channel = 0; channel < channels.length; channel++) {
+    const source = channels[channel];
+    for (let i = 0, target = channel; i < source.length; i++, target += channels.length) {
+      samples[target] = Math.round(Math.max(-1, Math.min(1, source[i])) * 32767);
+    }
+  }
+  return {
+    pcm: new Blob([samples]),
+    channels: channels.length,
+    sampleRate: buffer.sampleRate,
+    length: buffer.length,
+  };
+}
+
+function waveHeader({ channels, sampleRate }, length) {
+  const bytesPerFrame = channels * 2;
+  const size = length * bytesPerFrame;
+  const header = new DataView(new ArrayBuffer(44));
+  header.setUint32(0, 0x52494646); // RIFF
+  header.setUint32(4, 36 + size, true);
+  header.setUint32(8, 0x57415645); // WAVE
+  header.setUint32(12, 0x666d7420); // fmt
+  header.setUint32(16, 16, true);
+  header.setUint16(20, 1, true);
+  header.setUint16(22, channels, true);
+  header.setUint32(24, sampleRate, true);
+  header.setUint32(28, sampleRate * bytesPerFrame, true);
+  header.setUint16(32, bytesPerFrame, true);
+  header.setUint16(34, 16, true);
+  header.setUint32(36, 0x64617461); // data
+  header.setUint32(40, size, true);
+  return header.buffer;
+}
+
+async function fadeEdge(audio, first, last, fadeIn) {
+  const { pcm, channels } = audio;
+  const samples = new Int16Array(await pcm.slice(first * channels * 2, last * channels * 2).arrayBuffer());
+  for (let frame = 0; frame < last - first; frame++) {
+    const fraction = frame / Math.max(1, last - first - 1);
+    const position = fadeIn ? fraction ** 2 : 1 - fraction;
+    const gain = (1 - Math.cos(Math.PI * position)) / 2;
+    for (let channel = 0; channel < channels; channel++) {
+      const index = frame * channels + channel;
+      samples[index] = Math.round(samples[index] * gain);
+    }
+  }
+  return samples;
+}
+
+async function cutAudio(audio, firstToken, lastToken) {
+  const { pcm, channels, sampleRate, length } = audio;
+  const toFrame = seconds => Math.round(seconds * sampleRate);
+  const wordLength = firstToken.to - firstToken.from;
+  // Give longer words a few more milliseconds of lead-in while keeping the
+  // preceding sound low. Stop the tail before the next word's onset.
+  const lead = Math.min(0.028, 0.009 + wordLength * 0.07);
+  const first = Math.max(0, toFrame(firstToken.from - lead));
+  const headEnd = toFrame(firstToken.from);
+  const nextOnset = lastToken ? tokens[lastToken.index + 1]?.from ?? Infinity : Infinity;
+  const last = lastToken ? toFrame(Math.min(lastToken.to + 0.005, nextOnset)) : length;
+  const tailStart = lastToken ? Math.max(headEnd, last - toFrame(0.004)) : last;
+  const [head, tail] = await Promise.all([
+    fadeEdge(audio, first, headEnd, true),
+    fadeEdge(audio, tailStart, last, false),
+  ]);
+  const body = pcm.slice(headEnd * channels * 2, tailStart * channels * 2);
+  const frames = last - first;
+  const cycle = frames / sampleRate;
+  const repeats = lastToken ? Math.max(1, Math.ceil(0.65 / cycle)) : 1;
+  // Keep very short loops in a continuous PCM stream so the media element
+  // does not need to restart its decoder for every short word.
+  const segments = [waveHeader(audio, frames * repeats)];
+  for (let copy = 0; copy < repeats; copy++) segments.push(head, body, tail);
+  const wave = new Blob(segments, { type: "audio/wav" });
+  return { wave, offset: first / sampleRate, firstToken, cycle, loop: Boolean(lastToken) };
+}
+
+function stopSource() {
+  if (playing) {
+    media.pause();
+    media.removeAttribute("src");
+    media.load();
+    URL.revokeObjectURL(playing.url);
+    playing = null;
+  }
+  if (frame) cancelAnimationFrame(frame);
+  frame = 0;
+}
+
+function updateHighlight() {
+  if (!playing) return;
+  const elapsed = playing.loop ? media.currentTime % playing.cycle : media.currentTime;
+  const position = elapsed + playing.offset;
+  highlight(tokenAt(Math.max(position, playing.firstToken.from)), true);
+  frame = requestAnimationFrame(updateHighlight);
+}
+
+async function playFrom(selected, last = end) {
+  const request = ++requestId;
+  stopSource();
+  highlight(selected);
+  stop.disabled = false;
+  try {
+    const audio = await loadCurrentAudio();
+    if (request !== requestId) return;
+    const clip = await cutAudio(audio, selected, last);
+    if (request !== requestId) return;
+    audioError.hidden = true;
+    const url = URL.createObjectURL(clip.wave);
+    playing = { url, offset: clip.offset, firstToken: clip.firstToken, cycle: clip.cycle, loop: clip.loop };
+    media.src = url;
+    media.loop = clip.loop;
+    media.playbackRate = Number(speed.value);
+    await media.play();
+    if (request !== requestId) return;
+    frame = requestAnimationFrame(updateHighlight);
+  } catch {
+    if (request !== requestId) return;
+    stopPlayback();
+    audioError.textContent = "음원을 재생할 수 없습니다.";
+    audioError.hidden = false;
+  }
+}
+
+questions.addEventListener("click", event => {
+  const speaker = event.target.closest("[data-turn-start]");
+  if (speaker) {
+    lastTap = null;
+    markRepeat(tokens[Number(speaker.dataset.turnStart)], tokens[Number(speaker.dataset.turnEnd)], speaker);
+    playFrom(start);
+    return;
+  }
+  const button = event.target.closest(".token");
+  if (!button) return;
+  const token = tokens[Number(button.dataset.index)];
+  const now = performance.now();
+  const doubleTap = lastTap?.token === token && now - lastTap.at <= 360;
+  lastTap = doubleTap ? null : { token, at: now };
+  if (doubleTap) {
+    markRepeat(token, null);
+    playFrom(token, token);
+    return;
+  }
+  // During a loop, a single click in a field is for editing the answer.
+  if (button.matches("input.blank") && (end || token === start)) return;
+  if (start && !end) {
+    if (token.index < start.index) return;
+    lastTap = null;
+    markRepeat(start, token);
+    playFrom(start);
+    return;
+  }
+  if (end) markRepeat(null, null);
+  playFrom(token);
+});
+
+function setSpeed(rate) {
+  speed.value = rate;
+  speedValue.value = `${rate.toFixed(2)}×`;
+  speed.setAttribute("aria-valuetext", `${rate.toFixed(2)}배`);
+  media.playbackRate = rate;
+}
+
+function rateAtPointer(clientX) {
+  const { left, width } = speed.getBoundingClientRect();
+  const inset = 8;
+  const fraction = Math.max(0, Math.min(1, (clientX - left - inset) / (width - inset * 2)));
+  return Number(speed.min) + fraction * (Number(speed.max) - Number(speed.min));
+}
+
+function setDragSpeed(rawRate, fast) {
+  if (speedDrag.snap !== null && Math.abs(rawRate - speedDrag.snap) <= 0.045) {
+    setSpeed(speedDrag.snap);
+    return;
+  }
+  const nearest = Math.round(rawRate * 4) / 4;
+  speedDrag.snap = fast || Math.abs(rawRate - nearest) <= 0.025 ? nearest : null;
+  setSpeed(speedDrag.snap ?? Math.round(rawRate * 100) / 100);
+}
+
+speed.addEventListener("pointerdown", event => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  speed.focus({ preventScroll: true });
+  speed.setPointerCapture(event.pointerId);
+  const rate = rateAtPointer(event.clientX);
+  const current = Number(speed.value);
+  const snap = Number.isInteger(current * 4) ? current : null;
+  speedDrag = { id: event.pointerId, x: event.clientX, time: event.timeStamp, snap };
+  if (Math.abs(rate - current) > 0.07) setDragSpeed(rate, true);
+});
+for (const type of ["touchstart", "touchmove"]) {
+  speed.addEventListener(type, event => event.preventDefault(), { passive: false });
+}
+speed.addEventListener("pointermove", event => {
+  if (speedDrag?.id !== event.pointerId) return;
+  const distance = Math.abs(event.clientX - speedDrag.x);
+  const elapsed = Math.max(1, event.timeStamp - speedDrag.time);
+  const coarse = distance >= 5 && distance / elapsed >= 0.65;
+  speedDrag.x = event.clientX;
+  speedDrag.time = event.timeStamp;
+  setDragSpeed(rateAtPointer(event.clientX), coarse);
+});
+speed.addEventListener("lostpointercapture", event => {
+  if (speedDrag?.id === event.pointerId) speedDrag = null;
+});
+speed.addEventListener("input", () => setSpeed(Number(speed.value)));
+
+function stopPlayback() {
+  requestId++;
+  stopSource();
+  highlight(null);
+  currentQuestion?.classList.remove("playing");
+  currentQuestion = null;
+  markRepeat(null, null);
+  lastTap = null;
+  stop.disabled = true;
+}
+
+stop.addEventListener("click", stopPlayback);
+media.addEventListener("ended", () => {
+  if (media.ended) stopPlayback();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") stopPlayback();
+});
+
+function loadCurrentAudio() {
+  const view = currentView;
+  if (!view.decoded) {
+    view.decoded = loadAudio(view.mp3).catch(error => {
+      view.decoded = null;
+      throw error;
+    });
+  }
+  return view.decoded;
+}
+
+function preload() {
+  if (currentView) loadCurrentAudio().catch(() => {});
+}
+
+initExamDial(showExam);

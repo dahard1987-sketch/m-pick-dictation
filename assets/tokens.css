@@ -1,0 +1,140 @@
+/* M-Pick 디자인시트 — generated from tokens.json */
+:root, [data-theme="light"] {
+  --ui-accent: #654280; /* 브랜드 보라. 기본(primary) 버튼 배경, 선택된 탭 글자, 선택된 칩, 포커스 링, 체크박스 accent-color. 흰 글자와 대비 8:1 이상. */
+  --ui-accent-hover: #4d2e65; /* primary 버튼 hover 배경/테두리. */
+  --ui-accent-wash: #f4eff8; /* 목록 행 hover/focus 배경. 글자는 ui-ink 그대로. */
+  --ui-accent-current: #f8f5fb; /* 현재 선택된 표 행 배경(왼쪽 3px ui-accent 안쪽 그림자와 함께). */
+  --ui-accent-ring: rgba(101, 66, 128, 0.19); /* 입력창 focus 시 2px 바깥 outline. */
+  --ui-accent-soft: #b7a5c5; /* 로딩 스피너의 옅은 테두리. 글자에는 쓰지 않음. */
+  --ui-ink: #242126; /* 본문 글자. 흰 바탕 대비 15:1. */
+  --ui-sub: #625c67; /* 보조 글자: 표 헤더, 설명, 비선택 칩, 읽기전용 입력. 흰 바탕 대비 6.4:1. */
+  --ui-line: #dedbe1; /* 기본 구분선: 버튼 테두리, 표 행 구분, 비선택 칩 테두리. 장식용 선이므로 대비 기준 없음. */
+  --ui-line-strong: #bdb6c3; /* 입력창/select 테두리, 체크 표시 상자 테두리(흰 바탕 대비 약 2:1 - 원본 그대로, 컨트롤 테두리 3:1에는 못 미침). */
+  --ui-line-hover: #b6afbd; /* 기본 버튼 hover 테두리. */
+  --ui-line-dialog: #c9c2cf; /* 다이얼로그 외곽선. */
+  --ui-surface: #ffffff; /* 페이지/카드/버튼/입력 바탕. primary 버튼 글자색. */
+  --ui-surface-hover: #f7f6f8; /* 기본 버튼 hover 배경. */
+  --ui-surface-ghost-hover: #f2f0f4; /* ghost 버튼 hover 배경. */
+  --ui-surface-muted: #f5f4f6; /* 비활성/읽기전용 입력 바탕(글자는 ui-sub). */
+  --ui-surface-head: #faf9fb; /* 고정(sticky) 표 헤더 바탕. */
+  --ui-danger: #b42318; /* 삭제 버튼 글자, aria-invalid 테두리. 흰 바탕 대비 6.5:1. */
+  --ui-danger-line: #ead3cf; /* danger 버튼 테두리. */
+  --ui-danger-wash: #fff3f0; /* danger 버튼 hover 배경. */
+  --ui-danger-line-hover: #dba49a; /* danger 버튼 hover 테두리. */
+  --level-1: #098229; /* Level 1 키 컬러(초4-중1). 레벨 띠, 칩 테두리, 레벨 이름표, 투명도 6-20% 바탕. 흰 글자 대비 4.5:1 이상. */
+  --level-2: #c93645; /* Level 2 키 컬러(초5-중2). 흰 글자 대비 4.5:1 이상. */
+  --level-3: #255998; /* Level 3 키 컬러(중1-3). 흰 글자 대비 4.5:1 이상. */
+  --level-4: #f2a108; /* Level 4 키 컬러(중2-고1). 밝은 노랑이라 글자색으로 쓰지 않음. 바탕/띠로만 쓰고 위 글자는 ui-ink. */
+  --level-5: #4d217a; /* Level 5 키 컬러(고1-3). 흰 글자 대비 4.5:1 이상. */
+  --subject-reading: #2f9e44; /* 리딩(브라이트북 BB 포함) 과목 색. 왼쪽 세로선, 범례 막대로만 씀. */
+  --subject-grammar: #2563eb; /* 문법 과목 색. 왼쪽 세로선, 범례 막대로만 씀. */
+  --subject-writing: #db2777; /* 라이팅 과목 색. 왼쪽 세로선, 범례 막대로만 씀. */
+  --subject-listening: #e0a800; /* 리스닝 과목 색. 선으로만 씀. 흰 글자 2.2:1이라 글자 바탕이나 글자색으로 쓰지 않음. */
+  --teacher-youngjin: #654280; /* Mr. Youngjin 이름표 바탕, 범례 네모. ui-accent와 같은 값. 흰 글자 7.9:1. */
+  --teacher-aleksei: #0e7490; /* Mr. Aleksei 이름표 바탕, 범례 네모. 흰 글자 5.4:1. */
+  --teacher-jennifer: #c2410c; /* Ms. Jennifer 이름표 바탕, 범례 네모. 흰 글자 5.2:1. */
+  --bookr-navy: #0d2142; /* BOOKR 워드마크 글자색. BOOKR 로고와 함께 있는 진행 막대 테두리, 5칸 단위 선과 숫자. */
+  --bookr-periwinkle: #939dd0; /* BOOKR 워드마크 안경색. 진행 막대 칸 선과 작은 숫자. */
+  --\31 hour-green: #4ac3a4; /* 원아워 로고 색. 로고와 함께 있을 때만. */
+  --ui-shadow-dialog: 0px 16px 48px rgba(36, 25, 46, 0.14); /* 다이얼로그만. 그 외 요소는 그림자 없이 선으로 구분. */
+}
+:root {
+  --ui-space-1: 4px; /* 아주 좁은 간격(표 small 위 여백). */
+  --ui-space-2: 8px; /* 버튼 사이, 라벨과 입력 사이, 버튼 세로 패딩. */
+  --ui-space-3: 12px; /* 입력 가로 패딩, 표 셀 세로 패딩. */
+  --ui-space-4: 16px; /* 버튼 가로 패딩, 표 셀 가로 패딩. */
+  --ui-space-6: 24px; /* 폼 필드 사이, 다이얼로그 본문 패딩, 제목 아래 여백. */
+  --ui-space-8: 32px; /* 페이지 패딩, 2단 레이아웃 간격. */
+  --ui-control: 40px; /* 버튼/입력 최소 높이. */
+  --ui-control-compact: 36px; /* 작은 버튼(.tiny), 아이콘 버튼, 표 안 컨트롤 높이. */
+  --ui-radius-none: 0px; /* 모든 버튼/입력/다이얼로그/카드. 이 시스템은 모서리를 둥글리지 않습니다. */
+  --ui-radius-full: 50%; /* 로딩 스피너에만. */
+  --font-sans: "SUIT Variable";
+  --text-page-title: 700 24px/1.3 var(--font-sans); /* 페이지 제목. */
+  --text-dialog-title: 650 18px/1.4 var(--font-sans); /* 다이얼로그 머리 제목. */
+  --text-section-title: 650 16px/1.5 var(--font-sans); /* 패널 안 소제목. */
+  --text-body: 400 14px/1.5 var(--font-sans); /* 본문, 표 셀, 입력값. */
+  --text-button: 600 14px/1.4 var(--font-sans); /* 버튼 라벨. */
+  --text-nav: 500 14px/1.5 var(--font-sans); /* 상단 내비/탭. 현재 항목은 650. */
+  --text-label: 550 13px/1.5 var(--font-sans); /* 폼 라벨. */
+  --text-caption: 400 13px/1.6 var(--font-sans); /* 요약/보조 설명, ui-sub 색. */
+  --text-small: 400 12px/1.5 var(--font-sans); /* 가장 작은 표기. */
+  --text-code: 500 13px/1.5 var(--font-sans); /* 코드, 번호. tabular-nums로 숫자 폭을 맞춤. */
+}
+.page-title {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.dialog-title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.section-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.button {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.nav {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.code {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "SUIT Variable";
+  src: url("fonts/SUIT-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
