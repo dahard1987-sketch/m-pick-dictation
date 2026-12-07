@@ -4,6 +4,8 @@ const questions = document.getElementById("questions");
 const speed = document.getElementById("speed");
 const speedValue = document.getElementById("speed-value");
 const stop = document.getElementById("stop");
+const pause = document.getElementById("pause");
+const controls = document.querySelector(".controls");
 const sheet = document.getElementById("exam-sheet");
 const pending = document.getElementById("exam-pending");
 const examViews = new Map();
@@ -46,10 +48,11 @@ function configureRepeatButton(button, first, last, label) {
   button.title = label;
 }
 
-function buildExam(content) {
+function buildExam(content, announcements) {
   const body = document.createElement("div");
   const tokens = [];
   const blanks = [];
+  const sections = [];
 
   for (const [questionIndex, lines] of content.lines.entries()) {
     const label = number(questionIndex + 1);
@@ -154,9 +157,10 @@ function buildExam(content) {
     configureRepeatButton(questionButton, questionStart, tokens.length - 1, `${label}번 문항 전체 반복`);
     section.append(heading, dialogue);
     body.append(section);
+    sections.push(section);
   }
 
-  return { body, tokens, blanks, mp3: content.mp3, decoded: null };
+  return { body, tokens, blanks, sections, announcements, mp3: content.mp3, decoded: null };
 }
 
 function showExam(exam) {
@@ -168,7 +172,9 @@ function showExam(exam) {
   audioError.hidden = true;
   function display(record) {
     if (request !== examRequest) return;
-    if (!examViews.has(exam.id)) examViews.set(exam.id, buildExam(record));
+    if (!examViews.has(exam.id)) {
+      examViews.set(exam.id, buildExam(record, EXAM_ANNOUNCEMENTS[exam.id]));
+    }
     currentView = examViews.get(exam.id);
     tokens = currentView.tokens;
     blanks = currentView.blanks;
@@ -346,20 +352,30 @@ for (const type of ["pointerup", "pointercancel"]) {
   });
 }
 
-function highlight(token, follow = false) {
+function highlight(token) {
   if (token === active) return;
   active?.element.classList.remove("active");
   active = token;
   active?.element.classList.add("active");
-  if (!token || token.section === currentQuestion) return;
+}
+
+function setActiveQuestion(section, follow = false) {
+  if (section === currentQuestion) return;
   currentQuestion?.classList.remove("playing");
-  currentQuestion = token.section;
-  currentQuestion.classList.add("playing");
-  const heading = currentQuestion.querySelector("h2").getBoundingClientRect();
-  if (follow && (heading.top < 0 || heading.bottom > window.innerHeight)) {
+  currentQuestion = section;
+  section?.classList.add("playing");
+  if (!section || !follow) return;
+  const heading = section.querySelector("h2").getBoundingClientRect();
+  if (heading.top < controls.getBoundingClientRect().bottom || heading.bottom > window.innerHeight) {
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    currentQuestion.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+    section.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
   }
+}
+
+function questionAt(seconds) {
+  const { announcements, sections } = currentView;
+  const index = announcements.findLastIndex(onset => onset <= seconds);
+  return sections[index] ?? null;
 }
 
 function tokenAt(seconds) {
@@ -613,16 +629,29 @@ function stopSource() {
 }
 
 function updateHighlight() {
-  if (!playing) return;
+  frame = 0;
+  if (!playing || media.paused) return;
   const elapsed = playing.loop ? media.currentTime % playing.cycle : media.currentTime;
-  const position = elapsed + playing.offset;
-  highlight(tokenAt(Math.max(position, playing.firstToken.from)), true);
+  const position = Math.max(elapsed + playing.offset, playing.firstToken.from);
+  setActiveQuestion(questionAt(position), true);
+  highlight(tokenAt(position));
   frame = requestAnimationFrame(updateHighlight);
+}
+
+function syncPauseButton() {
+  const paused = Boolean(playing && media.paused);
+  const label = paused ? "이어 듣기" : "일시정지";
+  pause.disabled = !playing;
+  pause.classList.toggle("is-paused", paused);
+  pause.setAttribute("aria-label", label);
+  pause.title = label;
 }
 
 async function playFrom(selected, last = end) {
   const request = ++requestId;
   stopSource();
+  syncPauseButton();
+  setActiveQuestion(selected.section);
   highlight(selected);
   stop.disabled = false;
   try {
@@ -637,8 +666,6 @@ async function playFrom(selected, last = end) {
     media.loop = clip.loop;
     media.playbackRate = Number(speed.value);
     await media.play();
-    if (request !== requestId) return;
-    frame = requestAnimationFrame(updateHighlight);
   } catch {
     if (request !== requestId) return;
     stopPlayback();
@@ -741,14 +768,35 @@ function stopPlayback() {
   pendingTouchRange = null;
   stopSource();
   highlight(null);
-  currentQuestion?.classList.remove("playing");
-  currentQuestion = null;
+  setActiveQuestion(null);
   markRepeat(null, null);
   lastTap = null;
   stop.disabled = true;
+  syncPauseButton();
 }
 
 stop.addEventListener("click", stopPlayback);
+pause.addEventListener("click", async () => {
+  const source = playing;
+  if (!source) return;
+  if (!media.paused) {
+    media.pause();
+    return;
+  }
+  try {
+    await media.play();
+  } catch (error) {
+    if (playing !== source || error.name === "AbortError") return;
+    audioError.textContent = "음원을 재생할 수 없습니다.";
+    audioError.hidden = false;
+  }
+});
+media.addEventListener("play", () => {
+  if (!playing || media.paused) return;
+  syncPauseButton();
+  if (!frame) updateHighlight();
+});
+media.addEventListener("pause", syncPauseButton);
 media.addEventListener("ended", () => {
   if (media.ended) stopPlayback();
 });
