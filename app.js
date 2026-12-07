@@ -8,6 +8,8 @@ const sheet = document.getElementById("exam-sheet");
 const pending = document.getElementById("exam-pending");
 const examViews = new Map();
 const pendingSpace = new WeakSet();
+const pointerFields = new Map();
+const repeatTouches = new Set();
 let tokens = [];
 let blanks = [];
 let currentView = null;
@@ -27,6 +29,9 @@ let playing = null;
 let requestId = 0;
 let frame = 0;
 let speedDrag = null;
+let mouseRange = null;
+let suppressRangeClick = false;
+let pendingTouchRange = null;
 
 const number = value => String(value).padStart(2, "0");
 
@@ -260,7 +265,9 @@ function advanceBlank(field, direction = 1) {
 }
 
 questions.addEventListener("focusin", event => {
-  if (event.target.matches("input.blank")) retryWrongAnswer(event.target);
+  if (event.target.matches("input.blank") && ![...pointerFields.values()].includes(event.target)) {
+    retryWrongAnswer(event.target);
+  }
 });
 questions.addEventListener("focusout", event => {
   if (event.target.matches("input.blank")) grade(event.target);
@@ -319,10 +326,20 @@ questions.addEventListener("keydown", event => {
   }
 });
 document.addEventListener("pointerdown", event => {
+  if (event.isPrimary) suppressRangeClick = false;
   const field = event.target.closest("input.blank");
-  if (field) retryWrongAnswer(field);
+  if (field) pointerFields.set(event.pointerId, field);
   else if (document.activeElement?.matches("input.blank")) document.activeElement.blur();
 });
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, event => {
+    const field = pointerFields.get(event.pointerId);
+    if (!field) return;
+    setTimeout(() => {
+      if (pointerFields.get(event.pointerId) === field) pointerFields.delete(event.pointerId);
+    }, 0);
+  });
+}
 
 function highlight(token, follow = false) {
   if (token === active) return;
@@ -352,12 +369,12 @@ function tokenAt(seconds) {
   return token && seconds < token.to ? token : null;
 }
 
-function paintRepeatRange(first, last, enabled) {
+function paintRepeatRange(first, last, enabled, className = "in-loop") {
   if (!first || !last) return;
   for (let i = first.index; i <= last.index; i++) {
-    tokens[i].cluster.classList.toggle("in-loop", enabled);
+    tokens[i].cluster.classList.toggle(className, enabled);
     if (i > first.index) {
-      for (const gap of tokens[i].leading) gap.classList.toggle("in-loop", enabled);
+      for (const gap of tokens[i].leading) gap.classList.toggle(className, enabled);
     }
   }
 }
@@ -374,6 +391,124 @@ function markRepeat(first, last, control = null) {
   start?.element.classList.add("endpoint");
   end?.element.classList.add("endpoint");
   paintRepeatRange(start, end, true);
+}
+
+function orderedRange(first, last) {
+  return first.index <= last.index ? [first, last] : [last, first];
+}
+
+function repeatRange(first, last, control = null) {
+  lastTap = null;
+  const [left, right] = orderedRange(first, last);
+  markRepeat(left, right, control);
+  playFrom(left);
+}
+
+function tokenAtPoint(x, y) {
+  const target = document.elementFromPoint(x, y);
+  if (target?.closest("[data-repeat-start]")) return null;
+  const cluster = target?.closest(".token-cluster");
+  if (cluster) {
+    const token = cluster.querySelector(".token");
+    return token ? tokens[Number(token.dataset.index)] : null;
+  }
+  const words = target?.closest(".words");
+  if (!words) return null;
+  let nearest = null;
+  let best = Infinity;
+  for (const token of words.querySelectorAll(".token")) {
+    const rect = token.getBoundingClientRect();
+    const distance = Math.max(rect.left - x, x - rect.right, 0) +
+      3 * Math.max(rect.top - y, y - rect.bottom, 0);
+    if (distance < best) {
+      nearest = token;
+      best = distance;
+    }
+  }
+  return nearest ? tokens[Number(nearest.dataset.index)] : null;
+}
+
+function cancelMouseRange() {
+  if (mouseRange?.preview) {
+    paintRepeatRange(...orderedRange(mouseRange.first, mouseRange.last), false, "range-preview");
+    questions.classList.remove("range-dragging");
+  }
+  const pointer = mouseRange?.pointer;
+  mouseRange = null;
+  if (pointer !== undefined && questions.hasPointerCapture(pointer)) questions.releasePointerCapture(pointer);
+}
+
+questions.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "mouse" || event.button !== 0) return;
+  const first = tokenAtPoint(event.clientX, event.clientY);
+  if (first) mouseRange = { pointer: event.pointerId, first, last: first, x: event.clientX, y: event.clientY, preview: false };
+});
+
+window.addEventListener("pointermove", event => {
+  const drag = mouseRange;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  if (!(event.buttons & 1)) {
+    cancelMouseRange();
+    return;
+  }
+  const target = tokenAtPoint(event.clientX, event.clientY);
+  if (!target || target === drag.last) return;
+  if (!drag.preview) {
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+    drag.preview = true;
+    questions.setPointerCapture(drag.pointer);
+    questions.classList.add("range-dragging");
+    window.getSelection()?.removeAllRanges();
+  } else {
+    paintRepeatRange(...orderedRange(drag.first, drag.last), false, "range-preview");
+  }
+  event.preventDefault();
+  drag.last = target;
+  paintRepeatRange(...orderedRange(drag.first, drag.last), true, "range-preview");
+});
+
+window.addEventListener("pointerup", event => {
+  const drag = mouseRange;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  cancelMouseRange();
+  if (!drag.preview) return;
+  suppressRangeClick = true;
+  repeatRange(drag.first, drag.last);
+});
+window.addEventListener("pointercancel", event => {
+  if (mouseRange?.pointer === event.pointerId) cancelMouseRange();
+});
+questions.addEventListener("lostpointercapture", event => {
+  if (mouseRange?.pointer === event.pointerId) cancelMouseRange();
+});
+questions.addEventListener("dragstart", event => {
+  if (mouseRange) event.preventDefault();
+});
+
+questions.addEventListener("touchstart", event => {
+  if (event.touches.length !== 2 || repeatTouches.size) return;
+  const left = event.touches[0];
+  const right = event.touches[1];
+  const first = tokenAtPoint(left.clientX, left.clientY);
+  const last = tokenAtPoint(right.clientX, right.clientY);
+  if (!first || !last || first === last) return;
+  event.preventDefault();
+  repeatTouches.add(left.identifier);
+  repeatTouches.add(right.identifier);
+  suppressRangeClick = true;
+  pendingTouchRange = [first, last];
+}, { passive: false });
+for (const type of ["touchend", "touchcancel"]) {
+  questions.addEventListener(type, event => {
+    let handled = false;
+    for (const touch of Array.from(event.changedTouches)) {
+      if (repeatTouches.delete(touch.identifier)) handled = true;
+    }
+    if (!handled) return;
+    if (event.cancelable) event.preventDefault();
+    if (event.type === "touchend" && pendingTouchRange) repeatRange(...pendingTouchRange);
+    pendingTouchRange = null;
+  }, { passive: false });
 }
 
 async function loadAudio(mp3) {
@@ -508,15 +643,18 @@ async function playFrom(selected, last = end) {
 }
 
 questions.addEventListener("click", event => {
+  if (suppressRangeClick && (event.detail > 0 || event.pointerType === "touch")) {
+    event.preventDefault();
+    return;
+  }
   const repeatButton = event.target.closest("[data-repeat-start]");
   if (repeatButton) {
-    lastTap = null;
-    markRepeat(tokens[Number(repeatButton.dataset.repeatStart)], tokens[Number(repeatButton.dataset.repeatEnd)], repeatButton);
-    playFrom(start);
+    repeatRange(tokens[Number(repeatButton.dataset.repeatStart)], tokens[Number(repeatButton.dataset.repeatEnd)], repeatButton);
     return;
   }
   const button = event.target.closest(".token");
   if (!button) return;
+  if (button.matches("input.blank")) retryWrongAnswer(button);
   const token = tokens[Number(button.dataset.index)];
   const pointerClick = event.detail > 0 || event.pointerType === "touch";
   const doubleTap = pointerClick && lastTap?.token === token &&
@@ -532,10 +670,7 @@ questions.addEventListener("click", event => {
   if (end && token.index >= start.index && token.index <= end.index) return;
   if (token === start || (end && button.matches("input.blank"))) return;
   if (start && !end) {
-    lastTap = null;
-    const [first, last] = token.index < start.index ? [token, start] : [start, token];
-    markRepeat(first, last);
-    playFrom(start);
+    repeatRange(start, token);
     return;
   }
   if (end) markRepeat(null, null);
@@ -596,6 +731,9 @@ speed.addEventListener("input", () => setSpeed(Number(speed.value)));
 
 function stopPlayback() {
   requestId++;
+  cancelMouseRange();
+  repeatTouches.clear();
+  pendingTouchRange = null;
   stopSource();
   highlight(null);
   currentQuestion?.classList.remove("playing");

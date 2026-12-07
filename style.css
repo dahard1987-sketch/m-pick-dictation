@@ -70,6 +70,9 @@ body { margin: 0; background: var(--ui-surface-head); color: var(--ui-ink); font
 .token { display: inline-block; vertical-align: baseline; border: 0; border-radius: 0; padding: 0 1px; color: inherit; font: inherit; background: transparent; cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color 165ms ease-out, color 120ms ease-out; }
 .token:hover, .words .in-loop { background: var(--ui-accent-wash); }
 .token-cluster.in-loop .token:not(.active, :focus):hover { background: transparent; }
+.range-dragging .words .in-loop:not(.range-preview) { background: transparent; }
+.range-dragging .words .range-preview { background: var(--ui-accent-wash); }
+.range-dragging .words, .range-dragging .token { cursor: ew-resize; user-select: none; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .token.blank { width: 3.25em; min-width: 2.85em; max-width: min(11em, 56vw); min-height: 32px; padding: 0 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--ui-line-strong), var(--ui-sub) 35%); font-family: "SUIT Variable", sans-serif; font-weight: 650; color: #49464e; line-height: 1.45; text-align: center; cursor: text; user-select: text; }
 @supports (field-sizing: content) { .token.blank { width: auto; field-sizing: content; } }
