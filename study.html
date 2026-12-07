@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/headset-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/headset-apple-touch.png">
   <link rel="stylesheet" href="assets/tokens.css">
-  <link rel="stylesheet" href="style.css?v=round-shortcuts">
+  <link rel="stylesheet" href="style.css?v=speed-mark-weights">
   <script defer src="exams.js"></script>
   <script defer src="dial.js?v=round-shortcuts"></script>
   <script defer src="announcements.js"></script>
@@ -29,8 +29,14 @@
       <div class="speed-control">
         <div class="speed-track">
           <div class="speed-ticks" aria-hidden="true">
-            <span></span><span></span><span></span><span class="speed-tick-normal"></span>
-            <span></span><span></span><span></span><span></span>
+            <span class="speed-tick-minor"></span>
+            <span></span>
+            <span class="speed-tick-minor"></span>
+            <span class="speed-tick-long speed-tick-normal"></span>
+            <span class="speed-tick-minor"></span>
+            <span></span>
+            <span class="speed-tick-minor"></span>
+            <span class="speed-tick-long"></span>
           </div>
           <input id="speed" type="range" min="0.25" max="2" step="0.01" value="1" aria-label="재생 속도" aria-valuetext="1.00배">
         </div>
@@ -54,7 +60,7 @@
     <form method="dialog">
       <p id="confirm-leave-message">다른 회차로 이동하면 현재 입력된 답안은 지워집니다.</p>
       <div class="confirm-leave-actions">
-        <button type="submit" value="leave">넘어가기</button>
+        <button type="submit" value="leave">그래도 이동</button>
         <button type="submit" value="cancel" autofocus>취소</button>
       </div>
     </form>

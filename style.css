@@ -58,9 +58,12 @@ html:has(.controls) { scroll-padding-top: 52px; }
 .controls button:disabled { color: var(--ui-line-strong); cursor: default; }
 .speed-control { display: flex; align-items: center; gap: 9px; flex: 0 1 275px; min-width: 0; margin-left: 6px; }
 .speed-track { position: relative; flex: 1; min-width: 0; }
-.speed-ticks { position: absolute; inset: 1px 7.5px auto; z-index: 1; display: flex; align-items: end; justify-content: space-between; height: 7px; pointer-events: none; }
-.speed-ticks span { width: 1px; height: 4px; background: var(--ui-sub); opacity: .65; }
-.speed-ticks .speed-tick-normal { height: 7px; }
+.speed-ticks { position: absolute; inset: 1px 8px auto; z-index: 1; display: flex; align-items: end; justify-content: space-between; height: 7px; pointer-events: none; }
+.speed-ticks span { position: relative; width: 0; height: 4px; --tick-weight: 1; }
+.speed-ticks span::before { content: ""; position: absolute; bottom: 0; left: -0.5px; width: 1px; height: 100%; background: var(--ui-sub); opacity: .65; transform: scaleX(var(--tick-weight)); }
+.speed-ticks .speed-tick-minor { --tick-weight: .6; }
+.speed-ticks .speed-tick-long { height: 7px; }
+.speed-ticks .speed-tick-normal { --tick-weight: 2; }
 #speed { display: block; width: 100%; margin: 0; min-height: 32px; accent-color: var(--ui-accent); cursor: pointer; touch-action: none; }
 #speed-value { min-width: 5ch; color: var(--ui-accent); text-align: right; font-variant-numeric: tabular-nums; }
 #audio-error { margin: 12px 21px; color: var(--ui-danger); }
