@@ -16,7 +16,10 @@ const neungyuleExams = examGroups.flatMap(group => group.rounds.map((round, inde
   title: `${group.name} ${round}회`,
   pages: (group.id === "practice" ? practicePages : advancedPages)[index],
 })));
-const useVisang = new URLSearchParams(location.search).get("book") === "visang-level-2";
+const requestedBook = new URLSearchParams(location.search).get("book");
+const visangPageOffsets = new Map([["visang-level-1", 2], ["visang-level-2", 0]]);
+const useVisang = visangPageOffsets.has(requestedBook);
+const visangPageOffset = visangPageOffsets.get(requestedBook) ?? 0;
 const visangPracticeStarts = [
   24, 32, 40, 48, 56, 66, 74, 82, 90, 98, 108, 116, 124, 132, 140, 150, 158, 166, 174, 182,
 ];
@@ -27,7 +30,7 @@ const visangExams = [
 ].flatMap(({ kind, title, starts }) => starts.map((start, index) => ({
   id: `${kind}-${index + 1}`,
   title: `${title} ${index + 1}회`,
-  pages: [start, start + 5],
+  pages: [start + visangPageOffset, start + visangPageOffset + 5],
 })));
 const EXAMS = useVisang ? visangExams : neungyuleExams;
 const EXAM_CONTENT = {};
@@ -53,7 +56,7 @@ function loadExamScript(path) {
 
 async function loadExamSource(id) {
   if (useVisang) {
-    await loadExamScript(`exams/visang-level-2/${id}.js`);
+    await loadExamScript(`exams/${requestedBook}/${id}.js`);
   } else if (id === "practice-17") {
     await Promise.all([loadExamScript("script-data.js"), loadExamScript("assets/audio-data.js")]);
     EXAM_CONTENT[id] = { lines: DICTATION, mp3: DICTATION_MP3 };
