@@ -170,7 +170,7 @@ function showExam(exam) {
   audioError.hidden = true;
   function display(record) {
     if (request !== examRequest) return;
-    currentView = buildExam(record, EXAM_ANNOUNCEMENTS[exam.id]);
+    currentView = buildExam(record, record.announcements ?? EXAM_ANNOUNCEMENTS[exam.id]);
     tokens = currentView.tokens;
     blanks = currentView.blanks;
     questions.replaceChildren(currentView.body);
